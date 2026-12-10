@@ -4,7 +4,7 @@
 * Author:  Rajesh Satpathy-Horton
 * Purpose: Generate supplemental tables and figures.
 * Init:    11/05/2026
-* Updated: 11/20/2026
+* Updated: 12/10/2026
 *=====================================================*
 *-----------------------------------------------------*
 * Init
@@ -104,13 +104,13 @@ local flow_flags invited qualified has_outcome mermaid_sample
 * Retained (keep) and excluded (drop) box labels by step
 local keep_1 "Invited to Waves 4 and 5"
 
-local drop_2 "Not qualified at both waves or <18yo at W4"
+local drop_2 "Not qualified at both waves or <18yo at Wave 4"
 local keep_2 "Qualified at both waves"
 
-local drop_3 "Missing 2024 suicidal ideation"
-local keep_3 "Has outcome (2024 SI)"
+local drop_3 "Missing Wave 5 suicidal ideation"
+local keep_3 "Has outcome (W5 SI)"
 
-local drop_4 "Missing Wave 5 covariates"
+local drop_4 "Missing Wave 4 covariates"
 local drop_4_detail $predictors_list
 local keep_4 "Included in the analysis"
 

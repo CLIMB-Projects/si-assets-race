@@ -82,7 +82,7 @@ dtable i.si_T5 i.si_T4 ${predictors}, ///
 	column(summary("N (Weighted %)")) ///
 	sample(,statistics(freq)) ///
 	title("Table 1. Survey-weighted sample characteristics") ///
-	note(`"Note: CLIMB Waves 4-5 data, collected March-April 2023-2024. Frequencies (N) are unweighted and percentages (%) are survey weighted. All categories recorded in 2023. Suicidal ideation defined as reporting “thoughts that you would be better off dead or of hurting yourself in some way” for “several days”, “more than half the days”, or “nearly every day” in the past 2 weeks. 2023 suicidal ideation not accounted for in complete case selection and has n=1,879 total observations."')
+	note(`"Note: CLIMB Waves 4-5 data, collected March-April 2023-2024. Frequencies (N) are unweighted and percentages (%) are survey weighted. All categories recorded in 2023. Suicidal ideation defined as reporting “thoughts that you would be better off dead or of hurting yourself in some way” for “several days”, “more than half the days”, or “nearly every day” in the past 2 weeks. 2023 suicidal ideation is not used for modelling and has n=1,879 observations; no participants are dropped for missingness."')
 collect style cell header_cell_contents[factor dimension], font(, bold) // bolded fv level headers
 collect preview 
 
@@ -103,7 +103,7 @@ local outcome  "si_T5"
 local insamp   "_insample==1" 
 local covars   "$predictors_list si_T4" 
 local tblnum   "Table 2"
-local tblnotes "Notes: CLIMB Waves 4-5 data, collected March-April 2023-2024. Values are unweighted N (survey-weighted row %) for outcome columns and unweighted N (survey-weighted column %) for the Total column. P-values from design-based Pearson chi-square tests. Includes participants with complete cases for W5 suicidal ideation and the following Wave 4 variables: age, gender, race and ethnicity, household income, household savings, household debt, health insurance status, home ownership, education, marital status, religious service attendance, employment status, social support, and previous depression. 2023 suicidal ideation not accounted for in complete case selection and has n=1,879 total observations."
+local tblnotes "Notes: CLIMB Waves 4-5 data, collected March-April 2023-2024. Values are unweighted N (survey-weighted row %) for outcome columns and unweighted N (survey-weighted column %) for the Total column. P-values from design-based Pearson chi-square tests. Includes participants with complete cases for W5 suicidal ideation and the following Wave 4 variables: age, gender, race and ethnicity, household income, household savings, household debt, health insurance status, home ownership, education, marital status, religious service attendance, employment status, social support, and previous depression. 2023 suicidal ideation is not used for modelling and has n=1,879 observations; no participants are dropped for missingness."
 local outfile  "$out/tbl2_sample_by_outcome_svy.docx"
 
 *----------------------------------*
