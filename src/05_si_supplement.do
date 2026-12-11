@@ -42,7 +42,7 @@ fvdel, in($stratpred) out(stratpred_list)
 * Verify ADO statuses.
 di "Verifying custom ADOs..."
 * ADOs needed are:
-local adolist "seqmiss fvdel mycolors unicode_chars"
+local adolist "seqmiss fvdel adjrr_subpop mycolors unicode_chars"
 foreach ado of local adolist {
     cap which `ado'
     if _rc {
@@ -141,7 +141,7 @@ dtable `demos', by(sample_status, tests) svy ///
     title("Supplemental Table 1. Comparison of responses by sample inclusion status")
 
 *------------ Export? -----------------*
-di "Export STable1? (Y/N)", _request(RESP)
+di "Export Supplemental Table 1? (Y/N)", _request(RESP)
 if strlower("$RESP")=="y" collect export "$out/tblS1_comparison_by_inclusion.docx", replace
 qui else di as err "Table not saved."
 
@@ -158,7 +158,7 @@ matrix rownames CPS = 1.AGE4_T4 2.AGE4_T4 3.AGE4_T4 4.AGE4_T4 1.GENDER_T4 2.GEND
 local demos "i.AGE4_T4 i.GENDER_T4 i.race_col_T4"
 dtable `demos', svy subpop(if _insample==1) ///
     factor(, statistics(fvrawfrequency fvrawpercent fvpercent)) ///
-    title("Supplemental Table 2. Comparison of Weighted and Unweighted Demographic Distribution of Analytic Sample to CPS Benchmarks")
+    title("Supplemental Table 2. Comparison of national population data with weighted and unweighted demographic distribution of analytic sample")
 collect addtags source[sample]
 
 * Add CPS values to collection
@@ -181,30 +181,16 @@ collect style header source result, title(hide) level(label)
 collect style column, dups(center)
 collect layout (var) (source[sample]#result[unwt wt] source[cps]#result[cps])
 
-* Preview and export
+* Preview
 collect preview 
-collect export "$out/tblS2_demo_distribution_with_cps.docx", replace
-
-*-----------------------------------------------------*
-* Supplemental Table 3. Cell sizes by race / ethnicity
-*-----------------------------------------------------*
-*--Generate a table with cell sizes for race-stratified models.
-* Output table
-dtable $stratpred, by(race_col_T4, nototal) ///
-    svy subpop(if _insample==1) ///
-	factor(, statistics(fvrawfreq)) ///
-	column(summary("N")) ///
-	sample(,statistics(freq)) ///
-	title("Supplemental Table 3. Demographic and asset distributions across race and ethnicity groups") ///
-	note("Note: Table displays the unweighted number of participants within each category by race and ethnicity.")
 
 *------------ Export? -----------------*
-di "Export Supplemental Table 3? (Y/N)", _request(RESP)
-if strlower("$RESP")=="y" collect export "tblS3_cell_sizes_by_race.docx", replace
+di "Export Supplemental Table 2? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" collect export "$out/tblS2_demo_distribution_with_cps.docx", replace
 qui else di as err "Table not saved."
 
 *-----------------------------------------------------*
-* Supplemental Table 4. Unadjusted ORs (main model)
+* Supplemental Table 3. Unadjusted ORs (main model)
 *-----------------------------------------------------*
 *--Generate table with unadjusted ORs for main model covars.
 * Iterate through each var and collect results
@@ -228,14 +214,82 @@ collect stars _r_p 0.001 "***" 0.01 "** " 0.05 "* ", attach(_r_b) shownote
 collect preview
 
 * Add text and finalize
-collect title "Supplemental Table 4. Unadjusted survey-weighted association between 2023 characteristics and 2024 suicidal ideation"
+collect title "Supplemental Table 3. Unadjusted survey-weighted association between 2023 characteristics and 2024 suicidal ideation"
 collect notes "Notes: All unadjusted models use the final analytic sample of N=1,896 participants."
 collect preview
 
-collect export "$out/tblS4_unadjusted_table.docx", replace
+*------------ Export? -----------------*
+di "Export Supplemental Table 3? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" collect export "$out/tblS3_unadjusted_table.docx", replace
+qui else di as err "Table not saved."
 
 *-----------------------------------------------------*
-* Supplemental Table 5. VIF of main model
+* Supplemental Figure 2. Coefplot
+*-----------------------------------------------------*
+*--Create a coefplot showing logistic regression results.
+* Estimate main model and store
+estimates clear
+svy, subpop(if _insample==1): logistic si_T5 $predictors, baselevels
+eststo main
+cap mycolors
+
+* Set local for variations (bw=0 -> color, bw=1 -> black and white)
+local bw = 0
+if `bw'==0 {
+    local color_sig "$jamacolor1"
+    local color_nonsig "$jamacolor2"
+    local filename "figS2_coefplot_main"
+}
+else {
+    local color_sig "black"
+    local color_nonsig "gs10"
+    local filename "figS2_coefplot_main_bw"
+}
+
+* Create coefplot 
+coefplot ///
+    /// significant covariates
+    (main, ///
+        keep(*AGE4_T4 *hh_income_imp_tert_T4 *educ_college_T4 *social_support_T4 *prev_depression_T4) ///
+        msymbol(d) mcolor("`color_sig'") ///
+        ciopts(lcolor("`color_sig'") lwidth(medium) lpattern(solid))) ///
+    /// non-significant covariates
+    (main, ///
+        keep(*GENDER_T4 *race_col_T4 *locf_hh_savings_tert_T4 *locf_hh_debt_tert_T4 ///
+            \ *insurance_binary_T4 *home_own_T4 *marital_binary_T4 *religious_attendance_T4 *employment_T4) ///
+        msymbol(t) mcolor("`color_nonsig'") ///
+        ciopts(lcolor("`color_nonsig'") lwidth(medium) lpattern(solid))), ///
+    eform baselevels ///
+    xline(1, lcolor(gs6) lpattern(dash)) ///
+    xtitle("Odds Ratio") ///
+    ylabel(, labsize(*0.575) labgap(0.1)) ///
+    ysize(8.25in) xsize(6.25in) ///
+    legend(off) ///
+    headings( ///
+        1.AGE4_T4                 = "{bf:Age}" ///
+        1.hh_income_imp_tert_T4   = "{bf:Household income}" ///
+        0.educ_college_T4         = "{bf:Education}" ///
+        0.social_support_T4       = "{bf:Social support}" ///
+        0.prev_depression_T4      = "{bf:Previous depression}" ///
+        1.GENDER_T4               = "{bf:Gender}" ///
+        1.race_col_T4             = "{bf:Race and ethnicity}" ///
+        1.locf_hh_savings_tert_T4 = "{bf:Household savings}" ///
+        1.locf_hh_debt_tert_T4    = "{bf:Household debt}" ///
+        0.insurance_binary_T4     = "{bf:Health insurance status}" ///
+        0.home_own_T4             = "{bf:Home ownership}" ///
+        0.marital_binary_T4       = "{bf:Marital status}" ///
+        0.religious_attendance_T4 = "{bf:Religious event attendance}" ///
+        0.employment_T4           = "{bf:Employment status}" ///
+        , labsize(*0.65) gap(0.75) offset(-0.2) labgap(0)) ///
+    name(`filename', replace)
+
+*------------ Export? -----------------*
+di "Export Supplemental Figure 2? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" graph export "$out/`filename'.svg", replace name(`filename')
+else di as err "Figure not saved."
+
+*-----------------------------------------------------*
+* Supplemental Table 4. VIF of main model
 *-----------------------------------------------------*
 *--Generate VIF table for main model.
 collect clear
@@ -274,17 +328,17 @@ collect style row stack, nobinder indent
 collect style showbase factor
 collect label levels result vif "VIF", modify
 collect style cell result[vif], nformat(%5.2f)
-collect title "Supplemental Table 5. Variance inflation factors (VIFs) of main model"
+collect title "Supplemental Table 4. Variance inflation factors (VIFs) of main model"
 collect notes "Notes: VIFs estimated using unweighted regression model with identical model specification and analytic sample as main model. Mean VIF = `meanval'."
 collect preview
 
 *------------ Export? -----------------*
-di "Export Supplemental Table 5 (VIFs)? (Y/N)", _request(RESP)
-if strlower("$RESP")=="y" collect export "$out/tblS5_main_model_vif.docx", replace
+di "Export Supplemental Table 4 (VIFs)? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" collect export "$out/tblS4_main_model_vif.docx", replace
 qui else di as err "Table not saved."
 
 *-----------------------------------------------------*
-* Supplemental Table 6. Adjusted risk ratios
+* Supplemental Table 5. Adjusted risk ratios
 *-----------------------------------------------------*
 *--Logistic regression model estimating associations with W5 SI
 * Estimate full model - ORs estimated first to use the same table layout but cleared
@@ -409,17 +463,35 @@ collect style cell colname[`basetags']#result[_r_se], nformat(%5.2f) minimum(999
 collect preview
 
 * Add text
-collect title "Supplemental Table 6. Adjusted risk ratios of 2024 suicidal ideation by 2023 characteristics"
+collect title "Supplemental Table 5. Adjusted risk ratios of 2024 suicidal ideation by 2023 characteristics"
 collect notes "Notes: CLIMB Waves 4-5 data, collected March-April 2023-2024. Includes N=1,896 observations with complete cases."
-collect notes "Table presents main model adjusted risk ratios (ARR) for each covariate when all other covariates held at observed values. 95% CIs and p-values are computed on the log scale using the delta method and design-based degrees of freedom. Adjusted odds ratios are presented in Table 3."
+collect notes "Table presents main model adjusted risk ratios (aRR) for each covariate when all other covariates held at observed values. 95% CIs and p-values are computed on the log scale using the delta method and design-based degrees of freedom. Adjusted odds ratios are presented in Table 3."
 
 * Output table
 collect preview
 
 *------------ Export? -----------------*
-di "Export Supplemental Table 6? (Y/N)", _request(RESP)
-if strlower("$RESP")=="y" collect export "$out/tblS6_main_model_ARRs.docx", replace
+di "Export Supplemental Table 5? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" collect export "$out/tblS5_main_model_ARRs.docx", replace
 else di as err "Table not saved."
+
+*-----------------------------------------------------*
+* Supplemental Table 6. Cell sizes by race / ethnicity
+*-----------------------------------------------------*
+*--Generate a table with cell sizes for race-stratified models.
+* Output table
+dtable $stratpred, by(race_col_T4, nototal) ///
+    svy subpop(if _insample==1) ///
+	factor(, statistics(fvrawfreq)) ///
+	column(summary("N")) ///
+	sample(,statistics(freq)) ///
+	title("Supplemental Table 6. Demographic and asset distributions across race and ethnicity groups") ///
+	note("Note: Table displays the unweighted number of participants within each category by race and ethnicity.")
+
+*------------ Export? -----------------*
+di "Export Supplemental Table 6? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" collect export "$out/tblS6_cell_sizes_by_race.docx", replace
+qui else di as err "Table not saved."
 
 *-----------------------------------------------------*
 * Supplemental Table 7. Stratified logistic regression models
@@ -431,6 +503,7 @@ est clear
 forval i=1/4 {
 	collect: svy, subpop(if _insample==1 & race_col_T4==`i'): logistic si_T5 $stratpred, baselevels
     eststo m`i'
+  local c`i'  = string(e(N_sub), "%5.0fc") // analytic n for the notes
 }
 
 * Init layout
@@ -471,13 +544,8 @@ collect style cell colname[`basetags']#result[_r_b], nformat(%5.2f) minimum(9999
 collect preview
 collect title "Supplemental Table 7. Stratified survey-weighted logistic regression estimating odds ratios of 2024 suicidal ideation using 2023 characteristics (all race and ethnicity groups)"
 
-* Get counts
-forval i=1/4 {
-    qui count if race_col_T4==`i' & _insample==1
-    local c`i' = string(`r(N)', "%5.0fc")
-    di "`c`i''"
-}
-collect notes "Notes: From left to right, Supplemental Table 7 displays the odds ratios (95% CI) estimated for the White, non-Hispanic subgroup (n=`c1'), the Black, non-Hispanic subgroup (N=`c2'), the Hispanic subgroup (N=`c3'). The Other, non-Hispanic group is not shown here due to small sample size and wide intervals."
+collect notes "Notes: From left to right, Supplemental Table 7 displays the odds ratios [95% CI] estimated for the White, non-Hispanic subgroup (n=`c1'), the Black, non-Hispanic subgroup (n=`c2'), the Hispanic subgroup (n=`c3'), and the Other, non-Hispanic subgroup (n=`c4')."
+collect notes "In the Other, non-Hispanic subgroup, none of the 5 uninsured participants reported suicidal ideation, so the insurance coefficient could not be estimated and these participants were excluded from the stratified model (n=`c4' of 119)."
 
 * Set model names
 collect label levels cmdset ///
@@ -486,9 +554,83 @@ collect label levels cmdset ///
 collect preview
 
 *------------ Export? -----------------*
-di "Export STable 7? (Y/N)", _request(RESP)
+di "Export Supplemental Table 7? (Y/N)", _request(RESP)
 if strlower("$RESP")=="y" collect export "$out/tblS7_stratified_models_allgrps.docx", replace
 qui else di as err "Table not saved."
+
+*-----------------------------------------------------*
+* Supplemental Figure 3. Stratified Models
+*-----------------------------------------------------*
+*--Create a coefplot showing race/ethnicity-stratified logistic regression results.
+*   Note: We only report asset variables significant in at least one stratified model
+*       These are: income, education, social support
+*       We exclude the model for "Other, non-Hispanic"
+*       We exclude control variables that are significant, e.g. age, previous depression 
+* Estimate stratified models and store (1=NH White, 2=NH Black, 3=Hispanic)
+estimates clear
+forvalues r = 1/3 {
+    svy, subpop(if _insample==1 & race_col_T4==`r'): logistic si_T5 $stratpred, baselevels
+    eststo strat`r'
+    local n`r' = strtrim(string(e(N_sub), "%9.0fc"))
+}
+cap mycolors
+
+* Set local for variations (bw=0 -> color, bw=1 -> black and white)
+local bw = 0
+if `bw'==0 {
+    local color1 "$jamacolor1"
+    local color2 "$jamacolor2"
+    local color3 "$jamacolor3"
+    local lpat1 "solid"
+    local lpat2 "solid"
+    local lpat3 "solid"
+    local filename "figS3_coefplot_strat"
+}
+else {
+    local color1 "black"
+    local color2 "gs4"
+    local color3 "gs8"
+    local lpat1 "solid"
+    local lpat2 "dash"
+    local lpat3 "shortdash"
+    local filename "figS3_coefplot_strat_bw"
+}
+
+* Create coefplot
+coefplot ///
+    /// NH White
+    (strat1, ///
+        msymbol(o) mcolor("`color1'") ///
+        ciopts(lcolor("`color1'") lwidth(medium) lpattern(`lpat1')) ///
+        label("NH White (n=`n1')")) ///
+    /// NH Black
+    (strat2, ///
+        msymbol(s) mcolor("`color2'") ///
+        ciopts(lcolor("`color2'") lwidth(medium) lpattern(`lpat2')) ///
+        label("NH Black (n=`n2')")) ///
+    /// Hispanic
+    (strat3, ///
+        msymbol(t) mcolor("`color3'") ///
+        ciopts(lcolor("`color3'") lwidth(medium) lpattern(`lpat3')) ///
+        label("Hispanic (n=`n3')")), ///
+    keep(*hh_income_imp_tert_T4 *educ_college_T4 *social_support_T4) ///
+    eform baselevels ///
+    xline(1, lcolor(gs6) lpattern(dash)) ///
+    xtitle("Odds Ratio") ///
+    ylabel(, labsize(*0.8) labgap(0.1)) ///
+    ysize(5in) xsize(6.25in) ///
+    legend(rows(1) position(6)) ///
+    headings( ///
+        1.hh_income_imp_tert_T4 = "{bf:Household income}" ///
+        0.educ_college_T4       = "{bf:Education}" ///
+        0.social_support_T4     = "{bf:Social support}" ///
+        , labsize(*0.8) gap(0.75) offset(-0.2) labgap(0)) ///
+    name(`filename', replace)
+
+*------------ Export? -----------------*
+di "Export Supplemental Figure 3? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" graph export "$out/`filename'.svg", replace name(`filename')
+else di as err "Figure not saved."
 
 *-----------------------------------------------------*
 * Supplemental Table 8. Stratified model ARRs
@@ -612,8 +754,9 @@ collect style cell colname[`basetags']#result[_r_b], nformat(%5.2f) minimum(9999
 collect preview
 collect title "Supplemental Table 8. Stratified adjusted risk ratios of 2024 suicidal ideation by 2023 characteristics"
 
-collect notes "Notes: From left to right, Supplemental Table 8 displays the adjusted risk ratios [95% CI] estimated for the White, non-Hispanic subgroup (n=`c1'), the Black, non-Hispanic subgroup (n=`c2'), the Hispanic subgroup (n=`c3'), and the Other, non-Hispanic subgroup (n=`c4'). See Supplemental Table 4 for a table with odds ratios for each group."
-collect notes "Table presents main model adjusted risk ratios (ARR) for each covariate when all other covariates held at observed values. 95% CIs and p-values are computed on the log scale using the delta method and design-based degrees of freedom."
+collect notes "Notes: From left to right, Supplemental Table 8 displays the adjusted risk ratios [95% CI] estimated for the White, non-Hispanic subgroup (n=`c1'), the Black, non-Hispanic subgroup (n=`c2'), the Hispanic subgroup (n=`c3'), and the Other, non-Hispanic subgroup (n=`c4'). See Supplemental Table 7 for a table with odds ratios for each group."
+collect notes "In the Other, non-Hispanic subgroup, none of the 5 uninsured participants reported suicidal ideation, so the insurance coefficient could not be estimated and these participants were excluded from the stratified model (n=`c4' of 119)."
+collect notes "The table presents stratified model adjusted risk ratios (aRR) for each covariate when all other covariates held at observed values. 95% CIs and p-values are computed on the log scale using the delta method and design-based degrees of freedom."
 
 * Set model names
 collect label levels cmdset ///
@@ -665,14 +808,14 @@ collect style cell result[n], nformat(%9.0fc)
 collect style cell result[F], nformat(%5.2f)
 collect style cell result[df1 df2], nformat(%3.0f)
 collect style cell result[p], nformat(%5.3f) minimum(0.001)
-collect title "Supplemental Table 9. Tests of effect modification by race and ethnicity"
+collect title "Supplemental Table 9. Tests of effect modification by race and ethnicity through multiple models with interaction terms between each variable and race and ethnicity"
 collect notes "Abbreviations: df1 - number of interaction terms tested"
 collect notes "Note: Each row displays a separate survey-weighted logistic regression of 2024 suicidal ideation on all main-model covariates plus an interaction term between race and ethnicity and the specified predictor. Estimates presented are from the design-adjusted Wald test assessing if all interaction terms for that predictor are jointly zero."
 collect notes "Health insurance status has one race and ethnicity * insurance cell where no respondents reported suicidal ideation leading to an unestimable interaction term. This cell is excluded from the model leading to N = 1,891 with 2 degrees of freedom."
 collect preview
 
 *------------ Export? -----------------*
-di "Export STable 9? (Y/N)", _request(RESP)
+di "Export Supplemental Table 9? (Y/N)", _request(RESP)
 if strlower("$RESP")=="y" collect export "$out/tblS9_effect_modification_test.docx", replace
 qui else di as err "Table not saved."
 
@@ -756,7 +899,7 @@ collect style cell colname[`basetags']#result[_r_b], nformat(%5.2f) minimum(9999
 * Add text
 local N_fmt = strtrim(string(`N_full', "%9.0fc"))
 collect title "Supplemental Table 10. Sequential survey-weighted logistic regression models estimating 2024 suicidal ideation using 2023 characteristics"
-collect notes "Notes: CLIMB Waves 4-5 data, collected March-April 2023-2024. All models use the same analytic sample (N=`N_fmt'). Base covariates are age, gender, race and ethnicity, and prior depression."
+collect notes "Notes: CLIMB Waves 4-5 data, collected March-April 2023-2024. All models use the same analytic sample (N=`N_fmt'). Base covariates are age, gender, race and ethnicity, and previous depression."
 collect notes "Model 1 includes base covariates only. Model 2 displays each asset's odds ratios from a separate model containing that asset plus the base covariates. Base covariate estimates vary across these 10 models and are not shown. Model 3 is the main model and includes all assets."
 collect notes "Estimands: The estimates in Model 2 assess the association between each asset and suicidal ideation conditional on the base covariates. Model 3 displays the net association of all assets; this removes confounding by other assets but may mask assessment of effects that operate through overlapping pathways."
 
@@ -767,142 +910,3 @@ collect preview
 di "Export Supplemental Table 10? (Y/N)", _request(RESP)
 if strlower("$RESP")=="y" collect export "$out/tblS10_sequential_models.docx", replace
 qui else di as err "Table not saved."
-
-*-----------------------------------------------------*
-* Supplemental Figure 2. Coefplot
-*-----------------------------------------------------*
-*--Create a coefplot showing logistic regression results.
-* Estimate main model and store
-estimates clear
-svy, subpop(if _insample==1): logistic si_T5 $predictors, baselevels
-eststo main
-cap mycolors
-
-* Set local for variations (bw=0 -> color, bw=1 -> black and white)
-local bw = 0
-if `bw'==0 {
-    local color_sig "$jamacolor1"
-    local color_nonsig "$jamacolor2"
-    local filename "sfig2_coefplot_main"
-}
-else {
-    local color_sig "black"
-    local color_nonsig "gs10"
-    local filename "sfig2_coefplot_main_bw"
-}
-
-* Create coefplot 
-coefplot ///
-    /// significant covariates
-    (main, ///
-        keep(*AGE4_T4 *hh_income_imp_tert_T4 *educ_college_T4 *social_support_T4 *prev_depression_T4) ///
-        msymbol(d) mcolor("`color_sig'") ///
-        ciopts(lcolor("`color_sig'") lwidth(medium) lpattern(solid))) ///
-    /// non-significant covariates
-    (main, ///
-        keep(*GENDER_T4 *race_col_T4 *locf_hh_savings_tert_T4 *locf_hh_debt_tert_T4 ///
-            insurance_binary_T4 *home_own_T4 *marital_binary_T4 religious_attendance_T4 *employment_T4) ///
-        msymbol(t) mcolor("`color_nonsig'") ///
-        ciopts(lcolor("`color_nonsig'") lwidth(medium) lpattern(solid))), ///
-    eform baselevels ///
-    xline(1, lcolor(gs6) lpattern(dash)) ///
-    xtitle("Odds Ratio") ///
-    ylabel(, labsize(*0.575) labgap(0.1)) ///
-    ysize(8.25in) xsize(6.25in) ///
-    legend(off) ///
-    headings( ///
-        1.AGE4_T4                 = "{bf:Age}" ///
-        1.hh_income_imp_tert_T4   = "{bf:Household income}" ///
-        0.educ_college_T4         = "{bf:Education}" ///
-        0.social_support_T4       = "{bf:Social support}" ///
-        0.prev_depression_T4      = "{bf:Previous depression}" ///
-        1.GENDER_T4               = "{bf:Gender}" ///
-        1.race_col_T4             = "{bf:Race and ethnicity}" ///
-        1.locf_hh_savings_tert_T4 = "{bf:Household savings}" ///
-        1.locf_hh_debt_tert_T4    = "{bf:Household debt}" ///
-        0.insurance_binary_T4     = "{bf:Insurance type}" ///
-        0.home_own_T4             = "{bf:Home ownership}" ///
-        0.marital_binary_T4       = "{bf:Marital status}" ///
-        0.religious_attendance_T4 = "{bf:Religious service attendance}" ///
-        0.employment_T4           = "{bf:Employment status}" ///
-        , labsize(*0.65) gap(0.75) offset(-0.2) labgap(0)) ///
-    name(`filename', replace)
-
-*------------ Export? -----------------*
-di "Export Supplemental Figure 2? (Y/N)", _request(RESP)
-if strlower("$RESP")=="y" graph export "$out/`filename'.svg", replace name(`filename')
-else di as err "Figure not saved."
-
-*-----------------------------------------------------*
-* Supplemental Figure 3. Stratified Models
-*-----------------------------------------------------*
-*--Create a coefplot showing race/ethnicity-stratified logistic regression results.
-*   Note: We only report asset variables significant in at least one stratified model
-*       These are: income, education, social support
-*       We exclude the model for "Other, non-Hispanic"
-*       We exclude control variables that are significant, e.g. age, previous depression 
-* Estimate stratified models and store (1=NH White, 2=NH Black, 3=Hispanic)
-estimates clear
-forvalues r = 1/3 {
-    svy, subpop(if _insample==1 & race_col_T4==`r'): logistic si_T5 $stratpred, baselevels
-    eststo strat`r'
-    local n`r' = strtrim(string(e(N_sub), "%9.0fc"))
-}
-cap mycolors
-
-* Set local for variations (bw=0 -> color, bw=1 -> black and white)
-local bw = 0
-if `bw'==0 {
-    local color1 "$jamacolor1"
-    local color2 "$jamacolor2"
-    local color3 "$jamacolor3"
-    local lpat1 "solid"
-    local lpat2 "solid"
-    local lpat3 "solid"
-    local filename "sfig3_coefplot_strat"
-}
-else {
-    local color1 "black"
-    local color2 "gs4"
-    local color3 "gs8"
-    local lpat1 "solid"
-    local lpat2 "dash"
-    local lpat3 "shortdash"
-    local filename "sfig3_coefplot_strat_bw"
-}
-
-* Create coefplot
-coefplot ///
-    /// NH White
-    (strat1, ///
-        msymbol(o) mcolor("`color1'") ///
-        ciopts(lcolor("`color1'") lwidth(medium) lpattern(`lpat1')) ///
-        label("NH White (n=`n1')")) ///
-    /// NH Black
-    (strat2, ///
-        msymbol(s) mcolor("`color2'") ///
-        ciopts(lcolor("`color2'") lwidth(medium) lpattern(`lpat2')) ///
-        label("NH Black (n=`n2')")) ///
-    /// Hispanic
-    (strat3, ///
-        msymbol(t) mcolor("`color3'") ///
-        ciopts(lcolor("`color3'") lwidth(medium) lpattern(`lpat3')) ///
-        label("Hispanic (n=`n3')")), ///
-    keep(*hh_income_imp_tert_T4 *educ_college_T4 *social_support_T4) ///
-    eform baselevels ///
-    xline(1, lcolor(gs6) lpattern(dash)) ///
-    xtitle("Odds Ratio") ///
-    ylabel(, labsize(*0.8) labgap(0.1)) ///
-    ysize(5in) xsize(6.25in) ///
-    legend(rows(1) position(6)) ///
-    headings( ///
-        1.hh_income_imp_tert_T4 = "{bf:Household income}" ///
-        0.educ_college_T4       = "{bf:Education}" ///
-        0.social_support_T4     = "{bf:Social support}" ///
-        , labsize(*0.8) gap(0.75) offset(-0.2) labgap(0)) ///
-    name(`filename', replace)
-
-*------------ Export? -----------------*
-di "Export Supplemental Figure 3? (Y/N)", _request(RESP)
-if strlower("$RESP")=="y" graph export "$out/`filename'.svg", replace name(`filename')
-else di as err "Figure not saved."

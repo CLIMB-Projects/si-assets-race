@@ -4,7 +4,7 @@
 * Author:  Rajesh Satpathy-Horton
 * Purpose: Generate manuscript-ready tables and figures.
 * Init:    11/05/2026
-* Updated: 11/16/2026
+* Updated: 12/10/2026
 *=====================================================*
 *-----------------------------------------------------*
 * Init
@@ -76,13 +76,13 @@ di as res "Complete case sample: n = " r(N)
 *--Export survey-weighted sample characteristics.
 * Generate table
 collect clear 
-dtable i.si_T5 i.si_T4 ${predictors}, ///
+dtable i.si_T5 ${predictors}, ///
 	svy subpop(if _insample==1) ///
 	factor(, statistics(fvrawfreq fvpercent)) ///
 	column(summary("N (Weighted %)")) ///
 	sample(,statistics(freq)) ///
-	title("Table 1. Survey-weighted sample characteristics") ///
-	note(`"Note: CLIMB Waves 4-5 data, collected March-April 2023-2024. Frequencies (N) are unweighted and percentages (%) are survey weighted. All categories recorded in 2023. Suicidal ideation defined as reporting “thoughts that you would be better off dead or of hurting yourself in some way” for “several days”, “more than half the days”, or “nearly every day” in the past 2 weeks. 2023 suicidal ideation is not used for modelling and has n=1,879 observations; no participants are dropped for missingness."')
+	title("Table 1. Survey-weighted analytic sample characteristics (unweighted frequencies and weighted percentages)") ///
+	note(`"Note:  CLIMB Waves 4-5 data, collected March-April 2023-2024. Frequencies (N) are unweighted and percentages (%) are survey weighted. All categories recorded in 2023 (except for suicidal ideation in 2024). Suicidal ideation defined as reporting “thoughts that you would be better off dead or of hurting yourself in some way” for “several days,” “more than half the days,” or “nearly every day” in the past 2 weeks based on the Patient Health Questionnaire-9 (PHQ-9)."')
 collect style cell header_cell_contents[factor dimension], font(, bold) // bolded fv level headers
 collect preview 
 
@@ -101,9 +101,9 @@ qui else di as err "Table not saved."
 *--Define local macros to use as input directly.
 local outcome  "si_T5"
 local insamp   "_insample==1" 
-local covars   "$predictors_list si_T4" 
+local covars   "$predictors_list" 
 local tblnum   "Table 2"
-local tblnotes "Notes: CLIMB Waves 4-5 data, collected March-April 2023-2024. Values are unweighted N (survey-weighted row %) for outcome columns and unweighted N (survey-weighted column %) for the Total column. P-values from design-based Pearson chi-square tests. Includes participants with complete cases for W5 suicidal ideation and the following Wave 4 variables: age, gender, race and ethnicity, household income, household savings, household debt, health insurance status, home ownership, education, marital status, religious service attendance, employment status, social support, and previous depression. 2023 suicidal ideation is not used for modelling and has n=1,879 observations; no participants are dropped for missingness."
+local tblnotes "Notes: CLIMB Waves 4-5 data, collected March-April 2023-2024. Values are unweighted N (survey-weighted row %) for outcome columns and unweighted N (survey-weighted column %) for the Total column. P-values from design-based Pearson chi-square tests. Includes participants with complete cases for Wave 5 suicidal ideation and the following Wave 4 variables: age, gender, race and ethnicity, household income, household savings, household debt, health insurance status, home ownership, education, marital status, religious event attendance, employment status, social support, and previous depression."
 local outfile  "$out/tbl2_sample_by_outcome_svy.docx"
 
 *----------------------------------*
@@ -190,9 +190,9 @@ collect notes "`tblnotes'"
 collect preview
 
 *------------ Export? -----------------*
-di "Export table? (Y/N)", _request(RESP)
-if "$RESP"=="Y" collect export "`outfile'", replace
-else di "Table not saved."
+di "Export Table 2? (Y/N)", _request(RESP)
+if strlower("$RESP")=="y" collect export "`outfile'", replace
+else di as err "Table not saved."
 
 *-----------------------------------------------------*
 * Table 3. Regression model
@@ -255,15 +255,12 @@ qui else di as err "Table not saved."
 * Table 4. Stratified logistic regression models
 *-----------------------------------------------------*
 *--Export survey-weighted stratified logistic regression results for paper
-* Init stratified predictor global
-global stratpred : subinstr global predictors "i.race_col_T4 " ""
-fvdel, in($stratpred) out(stratpred_list)
-
 * Collect all survey-weighted model outputs
 collect clear
 forval i=1/3 {
 	collect: svy, subpop(if _insample==1 & race_col_T4==`i'): logistic si_T5 $stratpred, baselevels
 	eststo m`i'
+  local c`i'  = string(e(N_sub), "%5.0fc") // analytic n for the notes
 }
 
 * Init layout
@@ -304,13 +301,7 @@ collect style cell colname[`basetags']#result[_r_b], nformat(%5.2f) minimum(9999
 collect preview
 collect title "Table 4. Stratified survey-weighted logistic regression estimating odds ratios of 2024 suicidal ideation using 2023 characteristics"
 
-* Get counts
-forval i=1/4 {
-    qui count if race_col_T4==`i' & _insample
-    local c`i' = string(`r(N)', "%5.0fc")
-    di "`c`i''"
-}
-collect notes "Notes: From left to right, Table 4 displays the odds ratios (95% CI) estimated for the White, non-Hispanic subgroup (n=`c1'), Black, non-Hispanic subgroup (N=`c2'), and the Hispanic subgroup (N=`c3'). The Other, non-Hispanic group is not shown here due to small sample size and wide intervals. See Supplemental Table 4 for a model containing all stratified models."
+collect notes "Notes: From left to right, Table 4 displays the odds ratios [95% CI] estimated for the White, non-Hispanic subgroup (n=`c1'), the Black, non-Hispanic subgroup (n=`c2'), and the Hispanic subgroup (n=`c3'). The Other, non-Hispanic group is not shown here due to small sample size and wide intervals. See Supplemental Table 7 for a table containing all stratified models."
 
 * Set model names
 collect label levels cmdset 1 "Model (1) White, non-Hispanic" 2 "Model (2) Black, non-Hispanic" 3 "Model (3) Hispanic", modify
